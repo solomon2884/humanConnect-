@@ -1,0 +1,6 @@
+{
+  "name": "HumanConnect",
+  "description": "Global human contribution marketplace connecting AI companies and research teams with verified contributors for language data, AI feedback, and testing. Help AI Learn. Get Paid.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

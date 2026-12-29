@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Core authenticated account record. Roles cannot be self-elevated to admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["worker", "company", "admin"] },
+        "accountStatus": { "type": "string", "enum": ["active", "pending_verification", "suspended", "deleted_requested"] },
+        "isDemo": { "type": "boolean" },
+        "emailVerified": { "type": "boolean" },
+        "country": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "accountStatus", "isDemo", "createdAt", "updatedAt"]
+    },
+    "WorkerProfile": {
+      "title": "WorkerProfile",
+      "description": "Contributor profile containing skills, languages, country, and qualification status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "headline": { "type": "string", "maxLength": 160 },
+        "bio": { "type": "string", "maxLength": 2000 },
+        "country": { "type": "string", "maxLength": 80 },
+        "stateRegion": { "type": "string", "maxLength": 80 },
+        "languages": { "type": "array", "description": "Bounded up to 15 languages" },
+        "skills": { "type": "array", "description": "Bounded up to 20 skills" },
+        "experienceLevel": { "type": "string", "enum": ["beginner", "intermediate", "experienced", "specialist"] },
+        "yearsExperience": { "type": "integer" },
+        "qualificationsPassed": { "type": "array", "description": "Bounded up to 20 qualification IDs" },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "payoutAccountStatus": { "type": "string", "enum": ["not_configured", "pending_review", "configured"] },
+        "aiAssistConsent": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "country", "languages", "skills", "verificationStatus", "isDemo", "updatedAt"]
+    },
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Organisation profile requiring explicit verification before unmoderated publishing.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "industry": { "type": "string", "maxLength": 100 },
+        "website": { "type": "string", "maxLength": 300 },
+        "country": { "type": "string", "maxLength": 80 },
+        "registrationRef": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "verified", "rejected"] },
+        "verificationDocs": { "type": "array", "description": "Private verification document metadata references" },
+        "billingCurrency": { "type": "string", "enum": ["USD"] },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "organizationName", "country", "verificationStatus", "billingCurrency", "isDemo", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Company-owned contribution project holding budget, funding state, and moderation state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["ng_voice_recording", "ng_translation", "ai_evaluation", "ai_text_correction", "chatbot_testing", "speech_transcription", "audio_quality_review", "data_labelling", "video_annotation", "prompt_engineering", "content_writing", "content_moderation", "research_survey", "software_qa_testing", "data_entry_ops", "customer_support"] },
+        "description": { "type": "string", "maxLength": 3000 },
+        "instructions": { "type": "string", "maxLength": 5000 },
+        "reviewCriteria": { "type": "string", "maxLength": 2000 },
+        "dataUsageConsent": { "type": "string", "maxLength": 2000 },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "budgetTotalMinor": { "type": "integer" },
+        "fundedMinor": { "type": "integer" },
+        "platformFeeMinor": { "type": "integer" },
+        "rewardPerTaskMinor": { "type": "integer" },
+        "targetContributors": { "type": "integer" },
+        "deadline": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["draft", "pending_funding", "pending_moderation", "published", "paused", "completed", "archived"] },
+        "moderationNote": { "type": "string", "maxLength": 1000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "companyId", "title", "category", "currency", "budgetTotalMinor", "fundedMinor", "rewardPerTaskMinor", "targetContributors", "deadline", "status", "isDemo", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Discoverable unit of work published under a funded and moderated project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "category": { "type": "string", "enum": ["ng_voice_recording", "ng_translation", "ai_evaluation", "ai_text_correction", "chatbot_testing", "speech_transcription", "audio_quality_review", "data_labelling", "video_annotation", "prompt_engineering", "content_writing", "content_moderation", "research_survey", "software_qa_testing", "data_entry_ops", "customer_support"] },
+        "payAmountMinor": { "type": "integer" },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "estimatedMinutes": { "type": "integer" },
+        "capacity": { "type": "integer" },
+        "claimedCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "published", "paused", "closed", "expired"] },
+        "deadline": { "type": "string", "format": "date-time" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "companyId", "title", "category", "payAmountMinor", "currency", "estimatedMinutes", "capacity", "claimedCount", "status", "deadline", "isDemo", "createdAt", "updatedAt"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Worker claim or application record tied atomically to task capacity.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "assigned", "submitted", "approved", "rejected", "revision_requested", "withdrawn"] },
+        "consentAccepted": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "taskId", "projectId", "companyId", "workerId", "status", "consentAccepted", "isDemo", "createdAt", "updatedAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Worker evidence submission containing text, structured evaluation, or private Storage reference.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "applicationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "taskId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "submissionType": { "type": "string", "enum": ["audio", "text", "translation", "evaluation", "chatbot_test", "transcription", "audio_review"] },
+        "textContent": { "type": "string", "maxLength": 15000 },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "consentId": { "type": "string", "maxLength": 128 },
+        "version": { "type": "integer" },
+        "status": { "type": "string", "enum": ["submitted", "under_review", "revision_requested", "approved", "rejected", "disputed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "applicationId", "taskId", "projectId", "companyId", "workerId", "submissionType", "status", "version", "isDemo", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Human review decision record created by Company or Admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "submissionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "decision": { "type": "string", "enum": ["approved", "rejected", "revision_requested"] },
+        "reason": { "type": "string", "maxLength": 2000 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "submissionId", "companyId", "reviewerId", "decision", "reason", "isDemo", "createdAt"]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "Immutable record of contributor data usage and optional AI assistance consent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "taskId": { "type": "string", "maxLength": 128 },
+        "consentType": { "type": "string", "enum": ["data_usage", "voice_recording", "ai_assistance", "platform_terms"] },
+        "purpose": { "type": "string", "maxLength": 500 },
+        "policyVersion": { "type": "string", "maxLength": 40 },
+        "accepted": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "consentType", "purpose", "policyVersion", "accepted", "isDemo", "createdAt"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Server-created payment funding order with idempotency key and sandbox flag.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["stripe", "demo_sandbox"] },
+        "mode": { "type": "string", "enum": ["test", "live", "demo"] },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "amountMinor": { "type": "integer" },
+        "platformFeeMinor": { "type": "integer" },
+        "netProjectMinor": { "type": "integer" },
+        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["created", "pending", "verified", "failed", "refunded"] },
+        "refundReason": { "type": "string", "maxLength": 600 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "companyId", "projectId", "provider", "mode", "currency", "amountMinor", "idempotencyKey", "status", "isDemo", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Server-verified payment transaction record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "provider": { "type": "string", "maxLength": 40 },
+        "providerRef": { "type": "string", "maxLength": 180 },
+        "type": { "type": "string", "enum": ["project_funding", "platform_fee", "worker_payable", "withdrawal_payout", "refund"] },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "amountMinor": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed", "reversed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "provider", "type", "currency", "amountMinor", "status", "isDemo", "createdAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Server-maintained balance summary separating real and demo balances.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "accountType": { "type": "string", "enum": ["worker_payable", "company_funding", "platform_fees", "pending_withdrawals"] },
+        "balanceMinor": { "type": "integer" },
+        "isDemo": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "currency", "accountType", "balanceMinor", "isDemo", "updatedAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Append-only double-entry journal line item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "journalGroupId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "accountCode": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "direction": { "type": "string", "enum": ["debit", "credit"] },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "amountMinor": { "type": "integer" },
+        "memo": { "type": "string", "maxLength": 300 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "journalGroupId", "accountCode", "ownerId", "direction", "currency", "amountMinor", "memo", "isDemo", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Worker bank payout request requiring eligibility checks and admin review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "amountMinor": { "type": "integer" },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "accountLast4": { "type": "string", "maxLength": 4 },
+        "status": { "type": "string", "enum": ["pending_review", "approved", "processing", "paid_manual", "rejected", "cancelled"] },
+        "payoutReference": { "type": "string", "maxLength": 160 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "workerId", "currency", "amountMinor", "bankName", "accountLast4", "status", "isDemo", "createdAt", "updatedAt"]
+    },
+    "Dispute": {
+      "title": "Dispute",
+      "description": "Escalation raised by a worker on a rejected submission.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "submissionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "under_review", "resolved_approved", "resolved_rejected"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "submissionId", "workerId", "companyId", "reason", "status", "isDemo", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped inbox notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "body", "read", "isDemo", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Helpdesk ticket submitted by Worker or Company.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "category": { "type": "string", "enum": ["account", "task", "payment", "dispute", "abuse", "privacy"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "subject", "message", "category", "status", "isDemo", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin-only security and financial audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["worker", "company", "admin", "system"] },
+        "action": { "type": "string", "maxLength": 120 },
+        "resourceType": { "type": "string", "maxLength": 80 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorId", "actorRole", "action", "resourceType", "resourceId", "summary", "isDemo", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": { "schema": "User", "description": "Server-provisioned admin role registry (never writable by clients)." },
+    "/users/{userId}": { "schema": "User", "description": "User account records with strict PII isolation." },
+    "/workerProfiles/{userId}": { "schema": "WorkerProfile", "description": "Worker skills, languages, and verification state." },
+    "/companyProfiles/{userId}": { "schema": "CompanyProfile", "description": "Company organisation profile and verification state." },
+    "/projects/{projectId}": { "schema": "Project", "description": "Company projects with funding and moderation states." },
+    "/tasks/{taskId}": { "schema": "Task", "description": "Published and draft contributor tasks." },
+    "/applications/{applicationId}": { "schema": "Application", "description": "Worker task claims and application records." },
+    "/submissions/{submissionId}": { "schema": "Submission", "description": "Private contributor submissions and Storage paths." },
+    "/reviews/{reviewId}": { "schema": "Review", "description": "Human review decisions on submissions." },
+    "/consentRecords/{consentId}": { "schema": "ConsentRecord", "description": "Immutable data usage and AI consent log." },
+    "/paymentOrders/{orderId}": { "schema": "PaymentOrder", "description": "Server-created payment funding orders." },
+    "/transactions/{transactionId}": { "schema": "Transaction", "description": "Server-verified financial transactions." },
+    "/wallets/{walletId}": { "schema": "Wallet", "description": "Server-maintained double-entry wallet summaries." },
+    "/ledgerEntries/{entryId}": { "schema": "LedgerEntry", "description": "Append-only double-entry ledger records." },
+    "/withdrawalRequests/{withdrawalId}": { "schema": "WithdrawalRequest", "description": "Worker payout requests reviewed by Admin." },
+    "/disputes/{disputeId}": { "schema": "Dispute", "description": "Worker rejection disputes." },
+    "/notifications/{notificationId}": { "schema": "Notification", "description": "User-scoped notifications." },
+    "/supportTickets/{ticketId}": { "schema": "SupportTicket", "description": "Worker and company support tickets." },
+    "/auditLogs/{logId}": { "schema": "AuditLog", "description": "Immutable system and admin audit trail." }
+  }
+}

@@ -1,0 +1,385 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'accountStatus', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'accountStatus', 'isDemo', 'emailVerified', 'country', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStrLen(data.email, 3, 254)
+        && isStrLen(data.displayName, 1, 120)
+        && data.role in ['worker', 'company', 'admin']
+        && data.accountStatus in ['active', 'pending_verification', 'suspended', 'deleted_requested']
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkerProfile(data) {
+      return data.keys().hasAll(['uid', 'country', 'languages', 'skills', 'verificationStatus', 'isDemo', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'headline', 'bio', 'country', 'stateRegion', 'languages', 'skills', 'experienceLevel', 'yearsExperience', 'qualificationsPassed', 'verificationStatus', 'payoutAccountStatus', 'aiAssistConsent', 'isDemo', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStrLen(data.country, 2, 80)
+        && data.languages is list && data.languages.size() <= 15 && (data.languages.size() == 0 || data.languages[0] is string)
+        && data.skills is list && data.skills.size() <= 20 && (data.skills.size() == 0 || data.skills[0] is string)
+        && data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected']
+        && data.isDemo is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyProfile(data) {
+      return data.keys().hasAll(['uid', 'organizationName', 'country', 'verificationStatus', 'billingCurrency', 'isDemo', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'organizationName', 'industry', 'website', 'country', 'registrationRef', 'description', 'verificationStatus', 'verificationDocs', 'billingCurrency', 'isDemo', 'updatedAt'])
+        && isValidId(data.uid)
+        && isStrLen(data.organizationName, 2, 160)
+        && isStrLen(data.country, 2, 80)
+        && data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected']
+        && data.billingCurrency == 'USD'
+        && data.isDemo is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'companyId', 'title', 'category', 'currency', 'budgetTotalMinor', 'fundedMinor', 'rewardPerTaskMinor', 'targetContributors', 'deadline', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'companyId', 'title', 'category', 'description', 'instructions', 'reviewCriteria', 'dataUsageConsent', 'currency', 'budgetTotalMinor', 'fundedMinor', 'platformFeeMinor', 'rewardPerTaskMinor', 'targetContributors', 'deadline', 'status', 'moderationNote', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.companyId)
+        && isStrLen(data.title, 4, 180)
+        && data.category in ['ng_voice_recording', 'ng_translation', 'ai_evaluation', 'ai_text_correction', 'chatbot_testing', 'speech_transcription', 'audio_quality_review', 'data_labelling', 'video_annotation', 'prompt_engineering', 'content_writing', 'content_moderation', 'research_survey', 'software_qa_testing', 'data_entry_ops', 'customer_support']
+        && data.currency == 'USD'
+        && data.budgetTotalMinor is int && data.budgetTotalMinor >= 0
+        && data.fundedMinor is int && data.fundedMinor >= 0
+        && data.rewardPerTaskMinor is int && data.rewardPerTaskMinor > 0
+        && data.targetContributors is int && data.targetContributors > 0 && data.targetContributors <= 10000
+        && data.status in ['draft', 'pending_funding', 'pending_moderation', 'published', 'paused', 'completed', 'archived']
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data) {
+      return data.keys().hasAll(['id', 'userId', 'subject', 'message', 'category', 'status', 'isDemo', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'subject', 'message', 'category', 'status', 'isDemo', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isStrLen(data.subject, 4, 180)
+        && isStrLen(data.message, 10, 3000)
+        && data.category in ['account', 'task', 'payment', 'dispute', 'abuse', 'privacy']
+        && data.status in ['open', 'in_progress', 'resolved', 'closed']
+        && data.isDemo is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConsentRecord(data) {
+      return data.keys().hasAll(['id', 'userId', 'consentType', 'purpose', 'policyVersion', 'accepted', 'isDemo', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'taskId', 'consentType', 'purpose', 'policyVersion', 'accepted', 'isDemo', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.consentType in ['data_usage', 'voice_recording', 'ai_assistance', 'platform_terms']
+        && isStrLen(data.purpose, 5, 500)
+        && isStrLen(data.policyVersion, 1, 40)
+        && data.accepted is bool
+        && data.isDemo is bool
+        && data.createdAt is timestamp;
+    }
+
+    // Admins registry: server-provisioned only, never client writable
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Users: strict PII isolation and anti-privilege-escalation
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().role in ['worker', 'company']
+        && incoming().accountStatus in ['active', 'pending_verification']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'country', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // Worker Profiles
+    match /workerProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidWorkerProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().verificationStatus == 'unverified'
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidWorkerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().verificationStatus == existing().verificationStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['headline', 'bio', 'country', 'stateRegion', 'languages', 'skills', 'experienceLevel', 'yearsExperience', 'aiAssistConsent', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // Company Profiles
+    match /companyProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidCompanyProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().verificationStatus in ['unverified', 'pending']
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidCompanyProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().verificationStatus == existing().verificationStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['organizationName', 'industry', 'website', 'country', 'registrationRef', 'description', 'billingCurrency', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // Projects: clients may create drafts only; funding/publication controlled server-side or by Admin
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        existing().status == 'published' ||
+        (isSignedIn() && existing().companyId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'published'
+        || (isSignedIn() && existing().companyId == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == projectId
+        && incoming().companyId == request.auth.uid
+        && incoming().status == 'draft'
+        && incoming().fundedMinor == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().companyId == existing().companyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().companyId == request.auth.uid
+            && existing().status == 'draft'
+            && incoming().fundedMinor == existing().fundedMinor
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'instructions', 'reviewCriteria', 'dataUsageConsent', 'deadline', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // Tasks: published tasks discoverable; mutations via trusted server or Admin only
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && (
+        existing().status == 'published' ||
+        (isSignedIn() && existing().companyId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().status == 'published'
+        || (isSignedIn() && existing().companyId == request.auth.uid)
+        || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Applications: workers and owning company can read their own; writes happen via server atomic endpoint
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && isSignedIn() && (
+        existing().workerId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().workerId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Submissions: strictly restricted to worker owner, owning company, and admin
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && isSignedIn() && (
+        existing().workerId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().workerId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Reviews: read by reviewer/company/admin; writes server-mediated to enforce ledger atomicity
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn() && (
+        existing().companyId == request.auth.uid ||
+        existing().reviewerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Consent Records: immutable append-only records
+    match /consentRecords/{consentId} {
+      allow get: if isValidId(consentId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(consentId)
+        && isValidConsentRecord(incoming())
+        && incoming().id == consentId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Financial collections: STRICTLY server-side writes only (never trust browser for money!)
+    match /paymentOrders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().companyId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().companyId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /wallets/{walletId} {
+      allow get: if isValidId(walletId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /ledgerEntries/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /withdrawalRequests/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (existing().workerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().workerId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /disputes/{disputeId} {
+      allow get: if isValidId(disputeId) && isSignedIn() && (
+        existing().workerId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().workerId == request.auth.uid ||
+        existing().companyId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create, update, delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow update: if isVerifiedUser()
+        && isValidId(notificationId)
+        && existing().userId == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        && incoming().read is bool;
+      allow create, delete: if false;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(ticketId)
+        && isValidSupportTicket(incoming())
+        && incoming().id == ticketId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // Audit Logs: immutable, admin-read-only
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

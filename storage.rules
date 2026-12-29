@@ -1,0 +1,48 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isValidAudio() {
+      return request.resource.size > 0
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType.matches('audio/(webm|wav|mpeg|mp4|ogg|flac|x-m4a)');
+    }
+    function isValidAttachment() {
+      return request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('(text/plain|application/json|application/pdf|image/png|image/jpeg)');
+    }
+
+    // Private contributor voice recordings: owner can write, read restricted via signed URL / owner / verified admin
+    match /submissions/{workerId}/{taskId}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == workerId ||
+        request.auth.token.hc_admin == true
+      );
+      allow create: if isSignedIn()
+        && request.auth.uid == workerId
+        && (isValidAudio() || isValidAttachment());
+      allow update, delete: if false;
+    }
+
+    // Company verification documents: private to company owner and admin
+    match /verification/{companyId}/{fileName} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == companyId ||
+        request.auth.token.hc_admin == true
+      );
+      allow create: if isSignedIn()
+        && request.auth.uid == companyId
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('(application/pdf|image/png|image/jpeg)');
+      allow update, delete: if false;
+    }
+  }
+}
